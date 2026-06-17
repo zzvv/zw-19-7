@@ -28,19 +28,38 @@ def auto_night_audit():
         if existing:
             return
         
+        all_checkins = db.query(CheckIn).all()
         active_checkins = db.query(CheckIn).filter(CheckIn.status == 'active').all()
         
         has_unsettled = False
         has_overdue = False
         
-        for ci in active_checkins:
+        for ci in all_checkins:
             total_charges = db.query(func.coalesce(func.sum(Charge.amount), 0)).filter(
                 Charge.check_in_id == ci.id
             ).scalar() or Decimal('0')
             total_payments = db.query(func.coalesce(func.sum(Payment.amount), 0)).filter(
                 Payment.check_in_id == ci.id
             ).scalar() or Decimal('0')
-            if total_charges > total_payments:
+            balance = total_charges - total_payments
+            
+            if balance <= 0:
+                continue
+            
+            expected_checkout = None
+            if ci.reservation_id:
+                res = db.query(Reservation).filter(Reservation.id == ci.reservation_id).first()
+                if res:
+                    expected_checkout = res.check_out_date
+            
+            is_overdue = False
+            if expected_checkout and expected_checkout < audit_date:
+                is_overdue = True
+            
+            if ci.status == 'completed':
+                has_unsettled = True
+                break
+            elif ci.status == 'active' and is_overdue:
                 has_unsettled = True
                 break
         

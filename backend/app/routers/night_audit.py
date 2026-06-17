@@ -19,9 +19,10 @@ router = APIRouter()
 
 def get_unsettled_accounts(db: Session, audit_date: date) -> List[UnsettledAccount]:
     unsettled = []
-    active_checkins = db.query(CheckIn).filter(CheckIn.status == 'active').all()
     
-    for ci in active_checkins:
+    all_checkins = db.query(CheckIn).all()
+    
+    for ci in all_checkins:
         total_charges = db.query(func.coalesce(func.sum(Charge.amount), 0)).filter(
             Charge.check_in_id == ci.id
         ).scalar() or Decimal('0')
@@ -32,22 +33,36 @@ def get_unsettled_accounts(db: Session, audit_date: date) -> List[UnsettledAccou
         
         balance = total_charges - total_payments
         
+        if balance <= 0:
+            continue
+        
         expected_checkout = None
         if ci.reservation_id:
             res = db.query(Reservation).filter(Reservation.id == ci.reservation_id).first()
             if res:
                 expected_checkout = res.check_out_date
         
-        unsettled.append(UnsettledAccount(
-            check_in_id=ci.id,
-            room_no=ci.room.room_no if ci.room else '',
-            guest_name=ci.guest.name if ci.guest else '',
-            total_charges=total_charges,
-            total_payments=total_payments,
-            balance=balance,
-            check_in_time=ci.check_in_time,
-            expected_checkout=expected_checkout
-        ))
+        is_overdue = False
+        if expected_checkout and expected_checkout < audit_date:
+            is_overdue = True
+        
+        is_unsettled = False
+        if ci.status == 'completed':
+            is_unsettled = True
+        elif ci.status == 'active' and is_overdue:
+            is_unsettled = True
+        
+        if is_unsettled:
+            unsettled.append(UnsettledAccount(
+                check_in_id=ci.id,
+                room_no=ci.room.room_no if ci.room else '',
+                guest_name=ci.guest.name if ci.guest else '',
+                total_charges=total_charges,
+                total_payments=total_payments,
+                balance=balance,
+                check_in_time=ci.check_in_time,
+                expected_checkout=expected_checkout
+            ))
     
     return unsettled
 
