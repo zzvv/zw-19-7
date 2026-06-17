@@ -28,6 +28,7 @@ def auto_night_audit():
         if existing:
             return
         
+        today_start = datetime.combine(audit_date, datetime.min.time())
         all_checkins = db.query(CheckIn).all()
         active_checkins = db.query(CheckIn).filter(CheckIn.status == 'active').all()
         
@@ -57,8 +58,9 @@ def auto_night_audit():
                 is_overdue = True
             
             if ci.status == 'completed':
-                has_unsettled = True
-                break
+                if ci.check_out_time and ci.check_out_time >= today_start:
+                    has_unsettled = True
+                    break
             elif ci.status == 'active' and is_overdue:
                 has_unsettled = True
                 break

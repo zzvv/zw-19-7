@@ -19,6 +19,7 @@ router = APIRouter()
 
 def get_unsettled_accounts(db: Session, audit_date: date) -> List[UnsettledAccount]:
     unsettled = []
+    today_start = datetime.combine(audit_date, datetime.min.time())
     
     all_checkins = db.query(CheckIn).all()
     
@@ -48,7 +49,8 @@ def get_unsettled_accounts(db: Session, audit_date: date) -> List[UnsettledAccou
         
         is_unsettled = False
         if ci.status == 'completed':
-            is_unsettled = True
+            if ci.check_out_time and ci.check_out_time >= today_start:
+                is_unsettled = True
         elif ci.status == 'active' and is_overdue:
             is_unsettled = True
         
