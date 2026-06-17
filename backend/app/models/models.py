@@ -99,3 +99,52 @@ class Payment(Base):
     payment_method = Column(String(20), default='cash')
     pay_time = Column(DateTime, default=datetime.now)
     remark = Column(String(255))
+
+class NightAudit(Base):
+    __tablename__ = 'night_audits'
+    id = Column(Integer, primary_key=True, index=True)
+    audit_date = Column(Date, unique=True, nullable=False)
+    status = Column(String(20), default='pending')
+    operator_id = Column(Integer, ForeignKey('users.id'))
+    audit_time = Column(DateTime)
+    total_revenue = Column(Numeric(10, 2), default=0)
+    total_checkins = Column(Integer, default=0)
+    total_checkouts = Column(Integer, default=0)
+    occupied_rooms = Column(Integer, default=0)
+    available_rooms = Column(Integer, default=0)
+    cleaning_rooms = Column(Integer, default=0)
+    overdue_rooms = Column(Integer, default=0)
+    unsettled_count = Column(Integer, default=0)
+    remark = Column(String(255))
+    created_at = Column(DateTime, default=datetime.now)
+    operator = relationship('User')
+
+class RevenueSnapshot(Base):
+    __tablename__ = 'revenue_snapshots'
+    id = Column(Integer, primary_key=True, index=True)
+    snapshot_date = Column(Date, unique=True, nullable=False)
+    room_revenue = Column(Numeric(10, 2), default=0)
+    food_revenue = Column(Numeric(10, 2), default=0)
+    service_revenue = Column(Numeric(10, 2), default=0)
+    other_revenue = Column(Numeric(10, 2), default=0)
+    total_revenue = Column(Numeric(10, 2), default=0)
+    total_payments = Column(Numeric(10, 2), default=0)
+    total_charges = Column(Numeric(10, 2), default=0)
+    checkin_count = Column(Integer, default=0)
+    checkout_count = Column(Integer, default=0)
+    new_reservations = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.now)
+
+class OverdueRoom(Base):
+    __tablename__ = 'overdue_rooms'
+    id = Column(Integer, primary_key=True, index=True)
+    audit_id = Column(Integer, ForeignKey('night_audits.id'))
+    room_id = Column(Integer, ForeignKey('rooms.id'))
+    check_in_id = Column(Integer, ForeignKey('check_ins.id'))
+    expected_checkout_date = Column(Date, nullable=False)
+    actual_checkout_date = Column(Date)
+    status = Column(String(20), default='pending')
+    remark = Column(String(255))
+    created_at = Column(DateTime, default=datetime.now)
+    room = relationship('Room')
+    check_in = relationship('CheckIn')

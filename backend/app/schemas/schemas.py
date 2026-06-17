@@ -193,3 +193,79 @@ class DashboardOut(BaseModel):
     room_status: List[RoomStatusItem]
     recent_reservations: List[ReservationOut]
     today_payments: List[PaymentOut]
+
+class NightAuditOut(BaseModel):
+    id: int
+    audit_date: date
+    status: str
+    operator_id: Optional[int] = None
+    audit_time: Optional[datetime] = None
+    total_revenue: Decimal
+    total_checkins: int
+    total_checkouts: int
+    occupied_rooms: int
+    available_rooms: int
+    cleaning_rooms: int
+    overdue_rooms: int
+    unsettled_count: int
+    remark: Optional[str] = None
+    created_at: datetime
+    operator: Optional[UserOut] = None
+    class Config:
+        from_attributes = True
+
+class RevenueSnapshotOut(BaseModel):
+    id: int
+    snapshot_date: date
+    room_revenue: Decimal
+    food_revenue: Decimal
+    service_revenue: Decimal
+    other_revenue: Decimal
+    total_revenue: Decimal
+    total_payments: Decimal
+    total_charges: Decimal
+    checkin_count: int
+    checkout_count: int
+    new_reservations: int
+    created_at: datetime
+    class Config:
+        from_attributes = True
+
+class OverdueRoomOut(BaseModel):
+    id: int
+    audit_id: Optional[int] = None
+    room_id: int
+    check_in_id: int
+    expected_checkout_date: date
+    actual_checkout_date: Optional[date] = None
+    status: str
+    remark: Optional[str] = None
+    created_at: datetime
+    room: Optional[RoomOut] = None
+    check_in: Optional[CheckInOut] = None
+    class Config:
+        from_attributes = True
+
+class UnsettledAccount(BaseModel):
+    check_in_id: int
+    room_no: str
+    guest_name: str
+    total_charges: Decimal
+    total_payments: Decimal
+    balance: Decimal
+    check_in_time: datetime
+    expected_checkout: Optional[date] = None
+
+class NightAuditPreCheck(BaseModel):
+    can_audit: bool
+    unsettled_count: int
+    unsettled_accounts: List[UnsettledAccount]
+    overdue_count: int
+    overdue_rooms: List[OverdueRoomOut]
+    warnings: List[str]
+
+class NightAuditResult(BaseModel):
+    success: bool
+    audit: NightAuditOut
+    snapshot: RevenueSnapshotOut
+    message: str

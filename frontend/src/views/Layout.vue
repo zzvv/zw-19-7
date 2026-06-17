@@ -14,6 +14,7 @@
         <el-menu-item index="/check-ins"><el-icon><Key /></el-icon><span>入住管理</span></el-menu-item>
         <el-menu-item index="/charges"><el-icon><Goods /></el-icon><span>消费记录</span></el-menu-item>
         <el-menu-item index="/payments"><el-icon><Money /></el-icon><span>支付记录</span></el-menu-item>
+        <el-menu-item index="/night-audit"><el-icon><Clock /></el-icon><span>夜审管理</span></el-menu-item>
         <el-menu-item index="/users" v-if="userStore.isAdmin"><el-icon><UserFilled /></el-icon><span>用户管理</span></el-menu-item>
       </el-menu>
     </el-aside>
@@ -49,6 +50,7 @@ const pageTitle = computed(() => {
     '/check-ins': '入住管理',
     '/charges': '消费记录',
     '/payments': '支付记录',
+    '/night-audit': '夜审管理',
     '/users': '用户管理',
   }
   return map[route.path] || '酒店管理系统'

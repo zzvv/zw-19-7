@@ -99,6 +99,56 @@ CREATE TABLE IF NOT EXISTS payments (
     FOREIGN KEY (check_in_id) REFERENCES check_ins(id)
 );
 
+CREATE TABLE IF NOT EXISTS night_audits (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    audit_date DATE NOT NULL UNIQUE,
+    status VARCHAR(20) DEFAULT 'pending',
+    operator_id INT,
+    audit_time DATETIME,
+    total_revenue DECIMAL(10,2) DEFAULT 0,
+    total_checkins INT DEFAULT 0,
+    total_checkouts INT DEFAULT 0,
+    occupied_rooms INT DEFAULT 0,
+    available_rooms INT DEFAULT 0,
+    cleaning_rooms INT DEFAULT 0,
+    overdue_rooms INT DEFAULT 0,
+    unsettled_count INT DEFAULT 0,
+    remark VARCHAR(255),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (operator_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS revenue_snapshots (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    snapshot_date DATE NOT NULL UNIQUE,
+    room_revenue DECIMAL(10,2) DEFAULT 0,
+    food_revenue DECIMAL(10,2) DEFAULT 0,
+    service_revenue DECIMAL(10,2) DEFAULT 0,
+    other_revenue DECIMAL(10,2) DEFAULT 0,
+    total_revenue DECIMAL(10,2) DEFAULT 0,
+    total_payments DECIMAL(10,2) DEFAULT 0,
+    total_charges DECIMAL(10,2) DEFAULT 0,
+    checkin_count INT DEFAULT 0,
+    checkout_count INT DEFAULT 0,
+    new_reservations INT DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS overdue_rooms (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    audit_id INT,
+    room_id INT,
+    check_in_id INT,
+    expected_checkout_date DATE NOT NULL,
+    actual_checkout_date DATE,
+    status VARCHAR(20) DEFAULT 'pending',
+    remark VARCHAR(255),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (audit_id) REFERENCES night_audits(id),
+    FOREIGN KEY (room_id) REFERENCES rooms(id),
+    FOREIGN KEY (check_in_id) REFERENCES check_ins(id)
+);
+
 -- Seed data
 INSERT INTO users (username, password_hash, real_name, phone, role) VALUES
 ('admin', '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewKyNiAYMyzJ/I1K', '管理员', '13800138000', 'admin'),
