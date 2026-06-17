@@ -45,7 +45,10 @@
                   <el-icon><Clock /></el-icon> 执行夜审
                 </el-button>
                 <div class="audit-tip" v-if="preCheckData && !preCheckData.can_audit">
-                  <el-tag type="warning" size="small">存在未结账账单，请先处理</el-tag>
+                  <el-tag type="danger" size="small">存在待处理事项，请先处理完成</el-tag>
+                </div>
+                <div class="audit-tip" v-else-if="preCheckData && preCheckData.can_audit">
+                  <el-tag type="success" size="small">预检通过，可以执行夜审</el-tag>
                 </div>
               </div>
             </el-col>
@@ -66,7 +69,14 @@
     <el-row :gutter="16" class="mt-16">
       <el-col :span="12">
         <el-card>
-          <template #header>未结账账单</template>
+          <template #header>
+            <div class="card-header">
+              <span>未结账账单</span>
+              <el-tag v-if="preCheckData?.unsettled_count > 0" type="danger" size="small">
+                待处理 {{ preCheckData.unsettled_count }} 项
+              </el-tag>
+            </div>
+          </template>
           <el-table :data="preCheckData?.unsettled_accounts || []" size="small" empty-text="暂无未结账账单">
             <el-table-column prop="room_no" label="房间号" width="90" />
             <el-table-column prop="guest_name" label="客人姓名" width="100" />
@@ -78,7 +88,7 @@
             </el-table-column>
             <el-table-column prop="balance" label="差额" width="100">
               <template #default="{ row }">
-                <span :class="{ 'text-red': row.balance > 0 }">¥{{ Number(row.balance).toFixed(2) }}</span>
+                <span class="text-red">¥{{ Number(row.balance).toFixed(2) }}</span>
               </template>
             </el-table-column>
             <el-table-column prop="expected_checkout" label="预计离店" width="110" />
@@ -88,7 +98,14 @@
 
       <el-col :span="12">
         <el-card>
-          <template #header>应退未退房间</template>
+          <template #header>
+            <div class="card-header">
+              <span>应退未退房间</span>
+              <el-tag v-if="preCheckData?.overdue_count > 0" type="danger" size="small">
+                待处理 {{ preCheckData.overdue_count }} 项
+              </el-tag>
+            </div>
+          </template>
           <el-table :data="preCheckData?.overdue_rooms || []" size="small" empty-text="暂无应退未退房间">
             <el-table-column prop="room_id" label="房间ID" width="80" />
             <el-table-column prop="check_in_id" label="入住单ID" width="90" />
@@ -196,28 +213,6 @@
         </el-card>
       </el-col>
     </el-row>
-
-    <el-dialog v-model="forceDialogVisible" title="确认强制夜审" width="400px">
-      <el-alert 
-        title="存在未结账账单，强制夜审可能导致账务异常" 
-        type="warning" 
-        show-icon 
-        :closable="false"
-      />
-      <div class="force-dialog-content">
-        <el-input 
-          v-model="forceRemark" 
-          type="textarea" 
-          :rows="3" 
-          placeholder="请输入备注（可选）"
-          class="mt-12"
-        />
-      </div>
-      <template #footer>
-        <el-button @click="forceDialogVisible = false">取消</el-button>
-        <el-button type="danger" @click="doExecuteAudit(true)">确认强制夜审</el-button>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
@@ -240,12 +235,10 @@ const auditList = ref([])
 const auditListLoading = ref(false)
 const snapshot = ref(null)
 const snapshotDate = ref(null)
-const forceDialogVisible = ref(false)
-const forceRemark = ref('')
 
 const canExecute = computed(() => {
   if (!preCheckData.value) return false
-  return true
+  return preCheckData.value.can_audit === true
 })
 
 function statusText(s) {
@@ -264,7 +257,14 @@ async function loadPreCheck() {
     preCheckData.value = await getPreCheck()
   } catch (e) {
     if (e.response?.status === 400) {
-      preCheckData.value = { can_audit: false, unsettled_count: 0, unsettled_accounts: [], overdue_count: 0, overdue_rooms: [], warnings: [e.response.data.detail] }
+      preCheckData.value = { 
+        can_audit: false, 
+        unsettled_count: 0, 
+        unsettled_accounts: [], 
+        overdue_count: 0, 
+        overdue_rooms: [], 
+        warnings: [e.response.data.detail] 
+      }
     }
   } finally {
     preCheckLoading.value = false
@@ -294,23 +294,30 @@ async function loadSnapshot() {
   }
 }
 
-function handleExecuteAudit() {
-  if (!preCheckData.value) return
-  
-  if (!preCheckData.value.can_audit) {
-    forceDialogVisible.value = true
-  } else {
-    doExecuteAudit(false)
+async function handleExecuteAudit() {
+  if (!canExecute.value) {
+    ElMessage.warning('存在未处理事项，请先处理完成后再执行夜审')
+    return
   }
-}
-
-async function doExecuteAudit(force) {
-  executing.value = true
-  forceDialogVisible.value = false
+  
   try {
-    const result = await executeAudit(force, forceRemark.value)
+    await ElMessageBox.confirm(
+      '确认执行今日夜审？执行后将生成营收快照、标记应退未退房间、重置已离店房间状态。',
+      '执行夜审确认',
+      {
+        confirmButtonText: '确认执行',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    )
+  } catch {
+    return
+  }
+  
+  executing.value = true
+  try {
+    const result = await executeAudit('')
     ElMessage.success(result.message || '夜审执行成功')
-    forceRemark.value = ''
     await loadPreCheck()
     await loadAuditList()
     await loadSnapshot()
@@ -372,8 +379,4 @@ onMounted(async () => {
 .snapshot-value.warning { color: #e6a23c; }
 .snapshot-value.danger { color: #f56c6c; }
 .snapshot-value.info { color: #909399; }
-
-.force-dialog-content {
-  margin-top: 16px;
-}
 </style>

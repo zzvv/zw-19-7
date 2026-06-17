@@ -4,9 +4,9 @@ export function getPreCheck() {
   return request.get('/night-audit/pre-check')
 }
 
-export function executeAudit(force = false, remark = '') {
+export function executeAudit(remark = '') {
   return request.post('/night-audit/execute', null, {
-    params: { force, remark }
+    params: { remark }
   })
 }
 

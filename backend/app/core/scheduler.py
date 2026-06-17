@@ -28,7 +28,42 @@ def auto_night_audit():
         if existing:
             return
         
-        unsettled_count = db.query(CheckIn).filter(CheckIn.status == 'active').count()
+        active_checkins = db.query(CheckIn).filter(CheckIn.status == 'active').all()
+        
+        has_unsettled = False
+        has_overdue = False
+        
+        for ci in active_checkins:
+            total_charges = db.query(func.coalesce(func.sum(Charge.amount), 0)).filter(
+                Charge.check_in_id == ci.id
+            ).scalar() or Decimal('0')
+            total_payments = db.query(func.coalesce(func.sum(Payment.amount), 0)).filter(
+                Payment.check_in_id == ci.id
+            ).scalar() or Decimal('0')
+            if total_charges > total_payments:
+                has_unsettled = True
+                break
+        
+        for ci in active_checkins:
+            expected_checkout = None
+            if ci.reservation_id:
+                res = db.query(Reservation).filter(Reservation.id == ci.reservation_id).first()
+                if res:
+                    expected_checkout = res.check_out_date
+            if expected_checkout and expected_checkout < audit_date:
+                has_overdue = True
+                break
+        
+        if has_unsettled or has_overdue:
+            issues = []
+            if has_unsettled:
+                issues.append("未结账账单")
+            if has_overdue:
+                issues.append("应退未退房间")
+            print(f"自动夜审跳过：存在{ '、'.join(issues) }，请人工处理后再执行")
+            return
+        
+        unsettled_count = 0
         
         audit = NightAudit(
             audit_date=audit_date,

@@ -164,11 +164,12 @@ def pre_check(db: Session = Depends(get_db), current_user=Depends(get_current_us
     can_audit = True
     
     if unsettled_accounts:
-        warnings.append(f"发现 {len(unsettled_accounts)} 个未结账账单，请先处理")
+        warnings.append(f"发现 {len(unsettled_accounts)} 个未结账账单，请先处理完成后再执行夜审")
         can_audit = False
     
     if overdue_rooms_data:
-        warnings.append(f"发现 {len(overdue_rooms_data)} 个应退未退房间")
+        warnings.append(f"发现 {len(overdue_rooms_data)} 个应退未退房间，请先处理完成后再执行夜审")
+        can_audit = False
     
     return NightAuditPreCheck(
         can_audit=can_audit,
@@ -181,7 +182,6 @@ def pre_check(db: Session = Depends(get_db), current_user=Depends(get_current_us
 
 @router.post("/execute", response_model=NightAuditResult)
 def execute_audit(
-    force: bool = False,
     remark: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user=Depends(require_role("admin", "manager"))
@@ -193,9 +193,16 @@ def execute_audit(
         raise HTTPException(status_code=400, detail="今日夜审已完成")
     
     unsettled_accounts = get_unsettled_accounts(db, audit_date)
+    overdue_rooms_data = get_overdue_rooms(db, audit_date)
     
-    if unsettled_accounts and not force:
-        raise HTTPException(status_code=400, detail="存在未结账账单，无法执行夜审")
+    errors = []
+    if unsettled_accounts:
+        errors.append(f"存在 {len(unsettled_accounts)} 个未结账账单")
+    if overdue_rooms_data:
+        errors.append(f"存在 {len(overdue_rooms_data)} 个应退未退房间")
+    
+    if errors:
+        raise HTTPException(status_code=400, detail="夜审无法执行：" + "、".join(errors) + "，请先处理完成后再试")
     
     if existing:
         audit = existing
